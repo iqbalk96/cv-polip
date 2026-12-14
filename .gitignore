@@ -1,0 +1,12 @@
+# Dataset (unduh sendiri, lihat HOW_TO_RUN.md)
+data/
+
+# Hasil training
+runs/
+*.pt
+*.pth
+
+# Python / environment
+.venv/
+__pycache__/
+*.pyc
