@@ -3,3 +3,4 @@ pillow
 matplotlib
 tqdm
 # torch & torchvision: pasang terpisah sesuai perangkat (lihat README.md)
+streamlit
