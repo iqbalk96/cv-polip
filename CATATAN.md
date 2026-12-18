@@ -36,23 +36,40 @@ Jika VRAM habis: `--batch 4` atau `--size 192`.
 ## Status
 - [x] Kode U-Net (model, data, train, predict) dibuat dan diuji dengan data tiruan di CPU
 - [x] Dataset Kvasir-SEG diunduh
-- [ ] Training sebenarnya di MSI (GPU) dan uji jalur CUDA
-- [ ] Evaluasi: Dice, IoU, precision, recall + contoh keberhasilan/kegagalan
+- [x] Training 50 epoch di ASUS (CPU), hasil di `runs/kvasir_50/` (semua target tercapai, lihat bagian hasil)
+- [ ] (Opsional) Training di MSI (GPU, 256 px, base=32) dan uji jalur CUDA
+- [x] Evaluasi kuantitatif: Dice, IoU, precision, recall pada 150 citra test
+- [ ] Contoh keberhasilan/kegagalan untuk presentasi (gambar belum dibuat)
+- [x] Aplikasi Streamlit (`app.py`) dengan putusan Polip/Bukan Polip
 - [ ] (Opsional) pembanding: U-Net standar vs backbone pretrained / Attention U-Net
 - [ ] Rekam paparan lisan, unggah ke YouTube (Unlisted/Public), laporkan tautannya
 
-## Hasil uji dan target
-Uji 2 epoch di ASUS (CPU; 128 px, base=16, batch=4; ~33 detik/epoch; hasil di `runs/kvasir_test/`):
+## Hasil dan target
+Setelan: ASUS (CPU), 128 px, base=16, batch=4, ~30 detik/epoch. Hasil training penuh di `runs/kvasir_50/` (`best.pt`, `results.json`, `curves.png`).
 
-| Metrik (test) | Hasil 2 epoch | Target training penuh |
-|---|---|---|
-| Dice | 0,37 | 0,75 - 0,85 |
-| IoU | 0,26 | 0,65 - 0,75 |
-| Precision | 0,40 | > 0,80 |
-| Recall | 0,51 | > 0,80 |
+| Metrik (test, 150 citra) | Uji 2 epoch | **Hasil 50 epoch** | Target |
+|---|---|---|---|
+| Dice | 0,37 | **0,824** | 0,75 - 0,85 |
+| IoU | 0,26 | **0,744** | 0,65 - 0,75 |
+| Precision | 0,40 | **0,836** | > 0,80 |
+| Recall | 0,51 | **0,872** | > 0,80 |
 
-Dice validasi per epoch: 0,35 -> 0,28 (belum stabil, wajar karena baru 2 epoch).
-Target dicapai dengan ~50 epoch di MSI (GPU, 256 px, base=32). Perkiraan CPU: 50 epoch ~28 menit pada setelan ringan, tetapi hasil lebih rendah daripada GPU.
+Semua target tercapai. Bobot terbaik ada di epoch 45 (Dice validasi 0,828, Dice test 0,824, jadi tidak ada tanda overfitting jelas).
+
+Kurva (`runs/kvasir_50/curves.png`): loss turun 1,12 -> 0,32 dan hampir datar di epoch 40-50. Dice validasi naik-turun tajam sampai epoch ~16, lalu stabil di 0,78-0,83. Menambah epoch (mis. 100) tidak dinilai perlu. Peningkatan lebih mungkin dari GPU (256 px, base=32).
+
+Run lain di `runs/`: `kvasir_test` (2 epoch, hanya uji) dan `unet` (3 epoch data tiruan, tidak bermakna). Jangan dipakai untuk hasil.
+
+## Putusan Polip / Bukan Polip
+Model hanya melakukan segmentasi (mask piksel), tanpa klasifikasi citra. Fungsi `klasifikasi_polip()` di `app.py` menyatakan citra "Polip" bila luas mask >= 2% citra (bisa diatur di sidebar).
+
+Kalibrasi pada `kvasir_50`: 146/150 citra test berpolip melewati batas 2%. Dari 6 potongan jaringan normal (`contoh/bukan_polip/`), 5 benar di bawah batas dan 1 positif palsu (9,08%). Sampel negatif kecil dan batas dipilih dari sampel yang sama, jadi angkanya cenderung optimis. Kvasir-SEG tidak punya citra normal asli.
+
+## Keterbatasan (bahan analisis presentasi)
+- Dilatih hanya dengan citra berpolip, sehingga model tidak punya mekanisme menolak input di luar domain (foto non-kolonoskopi tetap diproses).
+- Positif palsu kecil muncul pada jaringan normal, mis. lipatan atau kilau yang mirip tepi polip.
+- 4 dari 150 citra test berpolip menghasilkan luas < 2% (polip terlewat/terlalu kecil).
+- Batas polip yang tidak tegas membuat Dice tidak mendekati 1 (wajar, 0,80-0,90 realistis).
 
 ## Outline presentasi
 1. Masalah klinis (polip, kanker kolorektal)

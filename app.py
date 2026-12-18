@@ -71,6 +71,16 @@ def scores(pred, gt):
     return 2 * inter / (pred.sum() + gt.sum() + 1e-8), inter / ((pred | gt).sum() + 1e-8)
 
 
+def klasifikasi_polip(pred: np.ndarray, min_area_pct: float = 2.0):
+    """Putusan tingkat citra: 'Polip' bila luas mask prediksi >= min_area_pct (% citra).
+
+    Batas 2% dipilih dari uji: 146/150 citra test berpolip melewatinya, dan
+    5 dari 6 potongan jaringan normal di bawahnya.
+    """
+    area = pred.mean() * 100
+    return area >= min_area_pct, area
+
+
 def png_bytes(arr):
     b = io.BytesIO()
     Image.fromarray(arr).save(b, format="PNG")
@@ -105,6 +115,8 @@ with st.sidebar:
     thr = st.slider("Ambang (threshold)", 0.05, 0.95, 0.5, 0.05)
     style = st.radio("Gaya overlay", ["Isi", "Kontur"], horizontal=True)
     alpha = st.slider("Transparansi isi", 0.1, 0.9, 0.45, 0.05, disabled=style == "Kontur")
+    min_area = st.slider("Batas luas minimum polip (% citra)", 0.0, 10.0, 2.0, 0.5,
+                         help="Citra dinyatakan 'Polip' bila luas area terdeteksi >= batas ini.")
 
 ck_path = str(ROOT / ck_name)
 model, size, base, dev = load_model(ck_path, device_choice)
@@ -153,6 +165,12 @@ with tab_pred:
         pred = np.asarray(Image.fromarray((prob * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR)) > thr * 255
         img_np = np.asarray(img)
         ov = overlay(img_np, pred, style, alpha=alpha)
+
+        is_polyp, area_pct = klasifikasi_polip(pred, min_area)
+        if is_polyp:
+            st.error(f"**POLIP** terdeteksi (luas {area_pct:.1f}% citra, batas {min_area:.1f}%)")
+        else:
+            st.success(f"**BUKAN POLIP** (luas terdeteksi {area_pct:.1f}% citra, di bawah batas {min_area:.1f}%)")
 
         cols = st.columns(4 if gt is not None else 3)
         cols[0].image(img_np, caption="Citra asli", width="stretch")
